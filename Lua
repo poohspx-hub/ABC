@@ -1,0 +1,151 @@
+-- Roblox Mobile GUI (Unicode Escaped - No Thai Characters in Code)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Setup GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FastShopGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = (gethui and gethui()) or game:GetService("CoreGui") or playerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 240, 0, 350)
+mainFrame.Position = UDim2.new(0.5, -120, 0.35, -135)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = mainFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -100, 0, 35)
+titleLabel.Position = UDim2.new(0, 10, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Shop"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextSize = 15
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = mainFrame
+
+-- UI Controls
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 25, 0, 24)
+minBtn.Position = UDim2.new(1, -70, 0, 6)
+minBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+minBtn.Text = "-"
+minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minBtn.TextSize = 18
+minBtn.Font = Enum.Font.GothamBold
+minBtn.Parent = mainFrame
+
+local lockBtn = Instance.new("TextButton")
+lockBtn.Size = UDim2.new(0, 35, 0, 24)
+lockBtn.Position = UDim2.new(1, -40, 0, 6)
+lockBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+lockBtn.Text = "🔓"
+lockBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+lockBtn.TextSize = 14
+lockBtn.Font = Enum.Font.GothamBold
+lockBtn.Parent = mainFrame
+
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 60, 0, 40)
+openBtn.Position = UDim2.new(0, 10, 0, 10)
+openBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+openBtn.Text = "\u{0E40}\u{0E1B}\u{0E34}\u{0E14}"
+openBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+openBtn.TextSize = 12
+openBtn.Font = Enum.Font.GothamBold
+openBtn.Visible = false
+openBtn.Parent = screenGui
+
+-- Dragging Logic
+local isLocked = false
+local dragging, dragInput, dragStart, startPos
+
+lockBtn.MouseButton1Click:Connect(function()
+	isLocked = not isLocked
+	lockBtn.Text = isLocked and "🔒" or "🔓"
+	lockBtn.BackgroundColor3 = isLocked and Color3.fromRGB(200, 50, 50) or Color3.fromRGB(40, 40, 40)
+end)
+
+mainFrame.InputBegan:Connect(function(input)
+	if isLocked then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true; dragStart = input.Position; startPos = mainFrame.Position
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and not isLocked and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+end)
+
+minBtn.MouseButton1Click:Connect(function() mainFrame.Visible = false; openBtn.Visible = true end)
+openBtn.MouseButton1Click:Connect(function() mainFrame.Visible = true; openBtn.Visible = false end)
+
+-- Remote Handling
+local function remoteCall(name, item)
+	local remote = ReplicatedStorage:FindFirstChild(name)
+	if remote then remote:FireServer(item, 0) end
+end
+
+local function createBtn(text, posY, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -20, 0, 32); btn.Position = UDim2.new(0, 10, 0, posY)
+	btn.BackgroundColor3 = Color3.fromRGB(50, 50, 60); btn.Text = text
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255); btn.TextSize = 13; btn.Font = Enum.Font.GothamBold
+	btn.Parent = mainFrame
+	local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 6); corner.Parent = btn
+	btn.MouseButton1Click:Connect(callback)
+	return btn
+end
+
+-- Buttons Setup
+createBtn("Buy Galaxy Cap", 40, function() remoteCall("BuySeedRequest", "Galaxy Cap Seed") end)
+createBtn("Buy Mushroom", 80, function() remoteCall("BuySeedRequest", "Magic Mushroom Seed") end)
+createBtn("Buy Speed", 120, function() remoteCall("BuyBoosterRequest", "Speed Growth") end)
+createBtn("Buy Booster", 160, function() remoteCall("BuyBoosterRequest", "Growth Booster") end)
+
+-- Auto Buy System (0.1 Speed)
+local autoEnabled = false
+local autoBtn = createBtn("\u{0E2D}\u{0E2D}\u{0E49}\u{0E32}: \u{0E1B}\u{0E34}\u{0E14}", 200, function() end)
+autoBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+
+autoBtn.MouseButton1Click:Connect(function()
+	autoEnabled = not autoEnabled
+	autoBtn.Text = autoEnabled and "\u{0E2D}\u{0E2D}\u{0E49}\u{0E32}: \u{0E40}\u{0E1B}\u{0E34}\u{0E14}" or "\u{0E2D}\u{0E2D}\u{0E49}\u{0E32}: \u{0E1B}\u{0E34}\u{0E14}"
+	autoBtn.BackgroundColor3 = autoEnabled and Color3.fromRGB(50, 180, 50) or Color3.fromRGB(180, 50, 50)
+	
+	if autoEnabled then
+		task.spawn(function()
+			while autoEnabled do
+				-- Auto Speed 0.1
+				remoteCall("BuySeedRequest", "Galaxy Cap Seed")
+				task.wait(0.1)
+				remoteCall("BuySeedRequest", "Magic Mushroom Seed")
+				task.wait(0.1)
+				remoteCall("BuyBoosterRequest", "Speed Growth")
+				task.wait(0.1)
+				remoteCall("BuyBoosterRequest", "Growth Booster")
+				task.wait(0.1)
+			end
+		end)
+	end
+end)
